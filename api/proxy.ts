@@ -19,6 +19,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     });
 
+    // Bypass warning reminders on free tunnels (Localtunnel & ngrok)
+    headers['bypass-tunnel-reminder'] = 'true';
+    headers['ngrok-skip-browser-warning'] = 'true';
+
+
     const fetchOptions: RequestInit = {
       method: req.method,
       headers: headers,
