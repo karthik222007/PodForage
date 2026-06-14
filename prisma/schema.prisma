@@ -1,0 +1,208 @@
+// PodForge AI Studio — Prisma Schema
+// Database: Supabase (PostgreSQL)
+// Matches type definitions in src/types.ts
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────────
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum PodcastTemplate {
+  EDUCATIONAL
+  NEWS
+  INTERVIEW
+  STARTUP_PITCH
+  MOTIVATIONAL
+  TRUE_CRIME
+}
+
+enum PodcastTone {
+  PROVOCATIVE
+  ACADEMIC
+  CASUAL
+  DRAMATIC
+  WITTY
+  SUSPENSEFUL
+}
+
+enum UsageType {
+  SCRIPT_GENERATION
+  VOICE_SYNTHESIS
+  AUDIO_MIXING
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum NotificationType {
+  info
+  success
+  warning
+  error
+}
+
+// ─────────────────────────────────────────────
+// User — core account record
+// ─────────────────────────────────────────────
+
+model User {
+  id           String           @id @default(cuid())
+  username     String           @unique
+  email        String           @unique
+  passwordHash String?          // null for OAuth-only accounts
+  avatarUrl    String?
+  credits      Int              @default(500)    // starting free credits
+  plan         SubscriptionPlan @default(FREE)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  // Relations
+  projects      Project[]
+  episodes      Episode[]
+  usageLogs     UsageLog[]
+  notifications Notification[]
+  subscription  Subscription?
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// Project — a podcast production session
+// ─────────────────────────────────────────────
+
+model Project {
+  id              String          @id @default(cuid())
+  name            String
+  topic           String          @db.Text
+  tone            PodcastTone     @default(CASUAL)
+  duration        Int             @default(10)   // target minutes
+  language        String          @default("English")
+  numberOfHosts   Int             @default(2)
+  template        PodcastTemplate @default(EDUCATIONAL)
+  status          String          @default("Draft") // Draft | Ready | Live
+
+  // AI-generated script stored as JSON
+  script          Json?
+
+  // Voice configuration array stored as JSON
+  voiceConfig     Json?
+
+  // Audio & media
+  musicVolume       Float?
+  backgroundMusicId String?
+  audioUrl          String?        // Cloudinary URL of final mix
+  coverUrl          String?        // Cloudinary URL of cover art
+
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  episodes Episode[]
+
+  @@index([userId])
+  @@map("projects")
+}
+
+// ─────────────────────────────────────────────
+// Episode — a rendered audio output of a project
+// ─────────────────────────────────────────────
+
+model Episode {
+  id              String   @id @default(cuid())
+  title           String
+  audioUrl        String   // Cloudinary / storage URL
+  durationSeconds Int      @default(0)
+  fileSize        Int?     // bytes
+  downloadCount   Int      @default(0)
+
+  projectId String
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@index([userId])
+  @@map("episodes")
+}
+
+// ─────────────────────────────────────────────
+// UsageLog — tracks credit consumption
+// ─────────────────────────────────────────────
+
+model UsageLog {
+  id        String    @id @default(cuid())
+  userId    String
+  type      UsageType
+  amount    Int       // credits consumed
+  metadata  Json?     // e.g. { topic, duration, model }
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([type])
+  @@map("usage_logs")
+}
+
+// ─────────────────────────────────────────────
+// Notification — in-app alerts
+// ─────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String           @db.Text
+  read      Boolean          @default(false)
+  type      NotificationType @default(info)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@map("notifications")
+}
+
+// ─────────────────────────────────────────────
+// Subscription — billing plan record
+// ─────────────────────────────────────────────
+
+model Subscription {
+  id                String             @id @default(cuid())
+  userId            String             @unique
+  plan              SubscriptionPlan   @default(FREE)
+  status            SubscriptionStatus @default(ACTIVE)
+  currentPeriodEnd  DateTime
+  stripeCustomerId  String?
+  stripePriceId     String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}

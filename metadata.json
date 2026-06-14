@@ -1,0 +1,1 @@
+{"name":"PodForge AI Studio","description":"A production-grade SaaS platform that enables users to generate complete AI-powered podcasts from ideas using Gemini for script generation and voice synthesis.","requestFramePermissions":["microphone"],"majorCapabilities":["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]}
