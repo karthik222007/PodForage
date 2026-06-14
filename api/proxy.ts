@@ -35,17 +35,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const response = await fetch(url, fetchOptions);
 
-    // Copy response headers
+    // Filter and copy response headers safely
+    const headersToIgnore = [
+      'connection',
+      'keep-alive',
+      'transfer-encoding',
+      'content-encoding',
+      'content-length',
+      'host'
+    ];
+
     response.headers.forEach((value, key) => {
-      res.setHeader(key, value);
+      if (!headersToIgnore.includes(key.toLowerCase())) {
+        res.setHeader(key, value);
+      }
     });
 
     res.status(response.status);
 
     // If it is binary audio, stream it properly
     const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("audio/") || contentType.includes("octet-stream")) {
+    if (contentType.includes("audio/") || contentType.includes("octet-stream") || contentType.includes("wav")) {
       const arrayBuffer = await response.arrayBuffer();
+      res.setHeader("Content-Length", String(arrayBuffer.byteLength));
       return res.send(Buffer.from(arrayBuffer));
     }
 
