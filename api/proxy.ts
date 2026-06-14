@@ -1,0 +1,57 @@
+import type { VercelRequest, VercelResponse } from '@vercel/node';
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const backendUrl = process.env.BACKEND_URL || "http://localhost:3000";
+  
+  // Clean path to prevent double slashes
+  const path = req.url?.startsWith('/') ? req.url : `/${req.url}`;
+  const url = `${backendUrl.replace(/\/$/, '')}${path}`;
+  
+  console.log(`🔀 Proxying request to: ${url}`);
+
+  try {
+    const headers: Record<string, string> = {};
+    
+    // Copy all request headers
+    Object.entries(req.headers).forEach(([key, value]) => {
+      if (value && key !== 'host') {
+        headers[key] = Array.isArray(value) ? value.join(', ') : String(value);
+      }
+    });
+
+    const fetchOptions: RequestInit = {
+      method: req.method,
+      headers: headers,
+    };
+
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.body) {
+      fetchOptions.body = typeof req.body === 'object' ? JSON.stringify(req.body) : req.body;
+    }
+
+    const response = await fetch(url, fetchOptions);
+
+    // Copy response headers
+    response.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+
+    res.status(response.status);
+
+    // If it is binary audio, stream it properly
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("audio/") || contentType.includes("octet-stream")) {
+      const arrayBuffer = await response.arrayBuffer();
+      return res.send(Buffer.from(arrayBuffer));
+    }
+
+    const text = await response.text();
+    return res.send(text);
+  } catch (err: any) {
+    console.error("❌ Proxy redirection error:", err);
+    return res.status(502).json({ 
+      success: false, 
+      error: "Could not connect to the backend server. Please make sure the backend host is running and accessible.",
+      details: err.message
+    });
+  }
+}
