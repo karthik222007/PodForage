@@ -55,8 +55,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error("❌ Proxy redirection error:", err);
     return res.status(502).json({ 
       success: false, 
-      error: "Could not connect to the backend server. Please make sure the backend host is running and accessible.",
-      details: err.message
+      error: `Could not connect to backend server at ${url}. Technical error: ${err.message}. Please make sure your tunnel is open and BACKEND_URL is set in Vercel.`
     });
   }
 }
